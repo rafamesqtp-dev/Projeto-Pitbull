@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Recupera 72h">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Recupera 72h</title>
+<style>
+:root{color-scheme:dark;--bg:#101114;--panel:#1b1d22;--muted:#a5a8b0;--green:#25b879;--red:#ef5350;--line:#30333b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f5f6;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom))}
+main{max-width:620px;margin:auto}.top{padding:28px 2px 18px}.eyebrow{color:var(--green);font-size:12px;font-weight:800;letter-spacing:1.5px}.top h1{font-size:30px;margin:7px 0}.sub{color:var(--muted);font-size:14px;line-height:1.45}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:14px 0 22px}.stat,.muscle{background:var(--panel);border:1px solid var(--line);border-radius:15px}.stat{padding:14px 12px}.num{font-size:27px;font-weight:800}.stat small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+h2{font-size:17px;margin:22px 2px 5px}.hint{color:var(--muted);font-size:13px;margin:0 2px 12px}
+.list{display:grid;gap:9px}.muscle{padding:13px;display:flex;align-items:center;gap:12px}.dot{width:10px;height:10px;border-radius:50%;background:var(--green);flex:none}.muscle.locked{border-color:#743638;background:#271b1d}.muscle.locked .dot{background:var(--red)}.info{flex:1;min-width:0}.name{font-weight:700}.status{font-size:12px;color:var(--muted);margin-top:4px}.locked .status{color:#ff9b98}
+button{border:0;border-radius:10px;padding:10px 13px;font-weight:750;font-size:12px;background:var(--green);color:#071b13}button:disabled{background:#593133;color:#ffb9b7}.secondary{background:#292c33;color:#eee;border:1px solid var(--line)}.footer{margin:18px 2px;color:var(--muted);font-size:12px;line-height:1.5}.actions{display:flex;gap:8px;margin-top:15px}.actions button{flex:1}.toast{min-height:18px;color:var(--green);font-size:13px;margin-top:10px}
+</style>
+</head>
+<body><main>
+<header class="top"><div class="eyebrow">SEU CONTROLE DE TREINO</div><h1>Recupera 72h 💪</h1><div class="sub">Marque os grupos musculares que treinou. Eles ficam em recuperação por 72 horas e são liberados automaticamente.</div></header>
+<section class="stats">
+<div class="stat"><div class="num" id="available">10</div><small>Disponíveis</small></div>
+<div class="stat"><div class="num" id="recovering">0</div><small>Em recuperação</small></div>
+<div class="stat"><div class="num">10</div><small>Grupos</small></div>
+</section>
+<h2>Seus grupos musculares</h2><p class="hint">Toque em “TREINEI” depois de concluir o treino.</p>
+<div class="list" id="list"></div>
+<div class="actions"><button class="secondary" id="refresh">Atualizar horários</button><button class="secondary" id="reset">Zerar registros</button></div>
+<div class="toast" id="toast" role="status"></div>
+<p class="footer">Os dados ficam salvos neste aparelho. O cronômetro continua contando mesmo quando o app está fechado. As 72 horas são uma referência configurável de recuperação, não uma regra fisiológica fixa.</p>
+</main>
+<script>
+const groups=["Peito","Costas","Ombros","Bíceps","Tríceps","Quadríceps","Posterior de coxa","Glúteos","Panturrilhas","Abdômen"];
+const KEY="recupera72h-v1", PERIOD=72*60*60*1000;
+let records={};try{records=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+const list=document.getElementById("list");
+function save(){localStorage.setItem(KEY,JSON.stringify(records))}
+function remaining(ms){let h=Math.ceil(ms/3600000),d=Math.floor(h/24),r=h%24;return d?`${d}d ${r}h restantes`:`${h}h restantes`}
+function render(){
+ const now=Date.now();let locked=0;
+ list.innerHTML="";
+ groups.forEach(g=>{
+  const stamp=records[g],left=stamp?PERIOD-(now-stamp):0,isLocked=left>0;
+  if(isLocked)locked++;
+  const el=document.createElement("div");el.className="muscle"+(isLocked?" locked":"");
+  const info=document.createElement("div");info.className="info";
+  const name=document.createElement("div");name.className="name";name.textContent=g;
+  const status=document.createElement("div");status.className="status";
+  status.textContent=isLocked?remaining(left):stamp?"Liberado — treino anterior registrado":"Ainda não registrado";
+  info.append(name,status);
+  const btn=document.createElement("button");btn.textContent=isLocked?"EM RECUPERAÇÃO":"TREINEI";btn.disabled=isLocked;
+  btn.addEventListener("click",()=>{records[g]=Date.now();save();render();document.getElementById("toast").textContent=`${g}: recuperação iniciada por 72 horas.`});
+  const dot=document.createElement("div");dot.className="dot";
+  el.append(dot,info,btn);list.append(el);
+ });
+ document.getElementById("available").textContent=groups.length-locked;
+ document.getElementById("recovering").textContent=locked;
+}
+document.getElementById("refresh").onclick=()=>{render();document.getElementById("toast").textContent="Horários atualizados."};
+document.getElementById("reset").onclick=()=>{if(confirm("Tem certeza que deseja apagar todos os registros?")){records={};save();render();document.getElementById("toast").textContent="Registros apagados."}};
+render();setInterval(render,60000);
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+</script></body></html>
